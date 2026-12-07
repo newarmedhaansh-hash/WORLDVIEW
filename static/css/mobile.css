@@ -1,0 +1,62 @@
+/* Phone layout polish. Loaded last. */
+#tabbar { display: none; }
+
+@media (max-width: 640px) {
+  /* never allow the page to be wider than the screen */
+  html, body { overflow-x: clip; max-width: 100%; }
+
+  /* header fits a 375px phone: smaller logo, tighter actions */
+  header.site .wrap { gap: 8px; }
+  .logo { font-size: 1.12rem; letter-spacing: .035em; gap: 7px; min-width: 0; flex: 1 1 auto; }
+  .logo svg { width: 24px; height: 24px; }
+  .hdr-actions { gap: 2px; margin-left: auto; flex: none; }
+  .hdr-actions .icon-btn, .hdr-actions .btn { min-width: 40px; height: 40px; padding: 0 9px; }
+  .hdr-actions a[href="#/map"] { display: none; }          /* the tab bar has Map */
+  .hdr-actions .btn.ai { padding: 0 11px; }
+
+  /* readable text sizes */
+  .kicker, .meta, .pub, .badge-multi, .badge-src, .credit { font-size: max(.72rem, 11.5px); }
+  .meta { gap: 6px; flex-wrap: wrap; }
+
+  /* ticker and nav feel native */
+  nav.cats .wrap { scroll-snap-type: x proximity; padding-bottom: 0; }
+  nav.cats a { scroll-snap-align: start; padding: 14px 12px; }
+  .ticker { font-size: .84rem; }
+
+  /* tap targets */
+  .chip, .btn { min-height: 40px; display: inline-flex; align-items: center; }
+  .read-tools button { min-height: 42px; }
+  .card.row { gap: 12px; }
+  .quick-actions { gap: 10px; }
+  .quick-actions > * { padding: 12px; }
+
+  /* the reader */
+  .reader { padding-left: 2px; padding-right: 2px; }
+  .reader h1 { font-size: clamp(1.7rem, 7.4vw, 2.2rem); }
+  .reader .dek { font-size: 1.08rem; }
+  .byline { flex-wrap: wrap; gap: 4px 12px; }
+  .attrib .btn.primary { width: 100%; justify-content: center; }
+  .story-full .sec-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+
+  /* leave room for the tab bar and keep floating UI above it */
+  body { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  footer.site { margin-bottom: 0; }
+  .toast { bottom: calc(78px + env(safe-area-inset-bottom)) !important; }
+  #to-top { bottom: calc(80px + env(safe-area-inset-bottom)); right: 12px; }
+  body.reading #tabbar, #tabbar[hidden] { display: none; }
+  body.no-tabbar { padding-bottom: 0; }
+
+  #tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+    background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: saturate(1.5) blur(16px);
+    border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  #tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; min-height: 48px; font: 700 .66rem var(--sans); color: var(--muted); border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+  #tabbar a svg { width: 23px; height: 23px; }
+  #tabbar a.on { color: var(--accent-ink); }
+  #tabbar a.on svg { stroke-width: 2.4; }
+  #tabbar a:active { background: var(--bg-2); }
+}
+
+@media (max-width: 380px) {
+  .logo { font-size: 1.02rem; letter-spacing: .02em; }
+  .hdr-actions .icon-btn { min-width: 36px; }
+}

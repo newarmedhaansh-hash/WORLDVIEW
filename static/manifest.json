@@ -1,0 +1,19 @@
+{
+  "name": "WORLDVIEW",
+  "short_name": "WORLDVIEW",
+  "description": "The world, explained. Global news from many publishers, with an AI assistant that cites its sources.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f6f1",
+  "theme_color": "#0b1f3a",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Live", "url": "/#/live" },
+    { "name": "World map", "url": "/#/map" },
+    { "name": "Ask AI", "url": "/#/ai" }
+  ]
+}

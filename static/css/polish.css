@@ -1,0 +1,96 @@
+/* WORLDVIEW polish layer: motion, depth, focus, reading comfort, small-screen fixes.
+   Loaded last; only refines the base design. */
+
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* keyboard focus that is always visible */
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, #fff); outline-offset: 2px; border-radius: 6px; }
+a:focus-visible, button:focus-visible { outline-offset: 3px; }
+
+/* cards: lift, image zoom, headline colour */
+.card, .video-card, .tile, .quick-actions > * { transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.card .media, .video-card .media, .tile .media { overflow: hidden; }
+.card .media img, .video-card .media img, .tile .media img { transition: transform .6s cubic-bezier(.2, .7, .2, 1), opacity .3s; }
+.card:hover .media img, .video-card:hover .media img, .tile:hover .media img { transform: scale(1.045); }
+.card:hover h3, .card:hover h2, .video-card:hover h3 { color: var(--accent-ink); }
+.card:active, .video-card:active { transform: scale(.992); }
+@media (hover: hover) {
+  .grid > .card:not(.row):hover, .quick-actions > *:hover { transform: translateY(-3px); }
+  .quick-actions > *:hover { box-shadow: 0 10px 28px -12px rgba(11, 31, 58, .35); border-color: var(--accent); }
+}
+
+/* section headings get a confident accent mark */
+.sec-head h2 { position: relative; padding-left: 14px; }
+.sec-head h2::before { content: ""; position: absolute; left: 0; top: .18em; bottom: .18em; width: 4px; border-radius: 3px; background: linear-gradient(var(--accent), var(--red, #c4352f)); }
+.sec-head .sub { font-weight: 500; }
+
+/* headline: bigger, tighter, more editorial */
+.hero .feat h1 { letter-spacing: -.018em; line-height: 1.06; }
+.hero .feat .media { box-shadow: 0 24px 48px -28px rgba(11, 31, 58, .55); }
+.kicker { letter-spacing: .1em; }
+
+/* top story: image fades in once loaded instead of popping */
+.media img { background: var(--bg-2); }
+.media img[data-img] { animation: wv-fade .45s ease both; }
+@keyframes wv-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* nav: active/hover underline slides in */
+nav.cats a { position: relative; transition: color .2s; }
+nav.cats a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--red, #c4352f); transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+nav.cats a:hover::after, nav.cats a.on::after, nav.cats a[aria-current]::after { transform: scaleX(1); }
+
+/* buttons: tactile */
+.btn, .chip, .icon-btn, button { transition: background .18s, border-color .18s, transform .12s, box-shadow .18s, color .18s; }
+.btn:active, .chip:active, .icon-btn:active { transform: scale(.96); }
+.btn.primary { box-shadow: 0 6px 16px -8px rgba(29, 70, 133, .7); }
+.btn.primary:hover { box-shadow: 0 10px 22px -10px rgba(29, 70, 133, .8); transform: translateY(-1px); }
+.chip:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+/* reader: comfortable measure, calmer rhythm */
+.reader { --measure: 68ch; }
+.reader .body { max-width: var(--measure); hyphens: auto; }
+.reader h1 { letter-spacing: -.02em; line-height: 1.08; }
+.reader .dek { max-width: 60ch; }
+.know { box-shadow: 0 10px 30px -22px rgba(11, 31, 58, .5); }
+.know li::marker { color: var(--accent); }
+.reader .body blockquote, .reader .body q { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--ink-2); font-style: italic; margin: 1.2em 0; }
+.reader figure img { box-shadow: 0 22px 44px -28px rgba(11, 31, 58, .55); }
+
+/* reading tools never overflow a phone: scroll sideways, hide labels when tight */
+.read-tools { max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.read-tools::-webkit-scrollbar { display: none; }
+.read-tools > * { flex: 0 0 auto; }
+
+/* the full-story block */
+.story-full .rep { transition: transform .2s, box-shadow .2s, border-color .2s; }
+.story-full .rep:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 12px 26px -20px rgba(11, 31, 58, .6); }
+.explainer { background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)), var(--surface) 140px); }
+
+/* loading skeletons shimmer */
+.sk, .sk-line { background: linear-gradient(90deg, var(--bg-2) 25%, color-mix(in srgb, var(--bg-2) 60%, var(--surface)) 50%, var(--bg-2) 75%); background-size: 200% 100%; animation: wv-shimmer 1.3s linear infinite; }
+@keyframes wv-shimmer { to { background-position: -200% 0; } }
+
+/* subtle scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+
+/* dark mode: deeper, quieter shadows and softer image glare */
+[data-theme="dark"] .card .media img, [data-theme="dark"] .hero .feat .media img { filter: brightness(.93) contrast(1.03); }
+[data-theme="dark"] .hero .feat .media, [data-theme="dark"] .reader figure img { box-shadow: 0 24px 48px -26px rgba(0, 0, 0, .8); }
+
+/* phones: larger touch targets, calmer density */
+@media (max-width: 640px) {
+  .hero .feat h1 { font-size: clamp(1.9rem, 8.4vw, 2.4rem); }
+  .reader .body { font-size: calc(var(--read-size) * .98); line-height: 1.68; }
+  .btn, .chip { min-height: 40px; }
+  .sec-head h2 { font-size: 1.3rem; }
+  .story-full .rep { padding: 12px 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover .media img, .video-card:hover .media img { transform: none; }
+  .grid > .card:hover, .quick-actions > *:hover { transform: none; }
+}

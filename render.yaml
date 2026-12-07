@@ -1,0 +1,22 @@
+# Render "Blueprint": one click deploys WORLDVIEW as an always-on website with a persistent disk.
+# The always-on "starter" plan is required: free plans go to sleep, and then the news stops updating.
+services:
+  - type: web
+    name: worldview
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    autoDeploy: true
+    disk:
+      name: worldview-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: WORLDVIEW_DB
+        value: /var/data/worldview.db
+      - key: WORLDVIEW_REFRESH_SECONDS
+        value: "300"
+      - key: WORLDVIEW_ADMIN_TOKEN
+        generateValue: true
+      - key: ANTHROPIC_API_KEY      # optional: turns on the AI features. You paste it in Render's dashboard.
+        sync: false

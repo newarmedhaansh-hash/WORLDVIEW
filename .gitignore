@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+server.log
+tools/good_feeds.json
+tools/probe.log
+.DS_Store
