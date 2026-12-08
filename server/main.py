@@ -10,7 +10,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import ai, db, ingest
@@ -205,6 +205,26 @@ async def meta():
         "junior_categories": JUNIOR_CATEGORIES,
         "now": int(time.time()),
     }
+
+
+@app.get("/api/publishers")
+def publishers():
+    rows = db.conn().execute("SELECT DISTINCT source FROM articles WHERE source IS NOT NULL ORDER BY source COLLATE NOCASE").fetchall()
+    return [r[0] for r in rows if r[0]]
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots(request: Request):
+    base = str(request.base_url).rstrip("/")
+    return Response("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: %s/sitemap.xml\n" % base, media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap(request: Request):
+    base = str(request.base_url).rstrip("/")
+    paths = ["", "live", "regions", "map", "full", "quiz", "ai", "about", "sources", "privacy", "terms"] + ["c/" + s for s, _, _ in CATEGORIES]
+    body = "".join("<url><loc>%s/#/%s</loc></url>" % (base, p) for p in paths)
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">%s</urlset>' % body, media_type="application/xml")
 
 
 @app.post("/api/refresh", dependencies=[Depends(admin_only)])

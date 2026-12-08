@@ -25,5 +25,5 @@ if __name__ == "__main__":
         socks.append(listener(socket.AF_INET6, "::"))
     except OSError:
         pass  # IPv6 unavailable: IPv4 only is fine
-    config = uvicorn.Config("server.main:app", log_level="info")
+    config = uvicorn.Config("server.main:app", log_level="info", proxy_headers=True, forwarded_allow_ips="*")
     uvicorn.Server(config).run(sockets=socks)

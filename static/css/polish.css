@@ -94,3 +94,9 @@ nav.cats a:hover::after, nav.cats a.on::after, nav.cats a[aria-current]::after {
   .card:hover .media img, .video-card:hover .media img { transform: none; }
   .grid > .card:hover, .quick-actions > *:hover { transform: none; }
 }
+
+/* legal / about pages */
+.legal .body h3 { margin: 1.6em 0 .4em; font-size: 1.15rem; }
+.legal .body ul { padding-left: 1.2em; } .legal .body li { margin: .5em 0; }
+.legal .pubs { color: var(--ink-2); line-height: 1.9; font-size: .92rem; }
+@media (max-width: 900px) { footer.site .cols { grid-template-columns: 1fr 1fr; } }

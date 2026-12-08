@@ -7,6 +7,7 @@ import * as L from "./live.js";
 import * as J from "./junior.js";
 import * as F from "./fun.js";
 import { initExtras } from "./extras.js";
+import { pages } from "./pages.js";
 
 const routes = [
   [/^$/, home],
@@ -24,6 +25,7 @@ const routes = [
   [/^ai(?:\/(\d+))?$/, (el, m) => AI.aiPage(el, m[1])],
   [/^live$/, L.liveView],
   [/^live\/(\d+)$/, (el, m) => L.liveStory(el, +m[1])],
+  [/^(about|privacy|terms|sources)$/, (el, m) => pages(el, m[1])],
   [/^junior(?:\/(.*))?$/, (el, m) => J.junior(el, m[1] || "")],
 ];
 
@@ -173,6 +175,7 @@ function shell() {
       <div><h5>Explore</h5><a href="#/c/world">World</a><a href="#/c/politics">Politics</a><a href="#/c/business">Business</a><a href="#/c/technology">Technology</a><a href="#/c/science">Science</a></div>
       <div><h5>Tools</h5><a href="#/ai">WORLDVIEW AI</a><a href="#/map">Global news map</a><a href="#/live">Live coverage</a><a href="#/regions">Regions & countries</a></div>
       <div><h5>For families</h5><a href="#/junior">WORLDVIEW Junior</a><a href="#/settings">Settings & privacy</a></div>
+      <div><h5>WORLDVIEW</h5><a href="#/about">About</a><a href="#/sources">Sources & licensing</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a></div>
     </div>
     <div class="fine">WORLDVIEW shows headlines, short summaries and images supplied by publishers in their public feeds, and always links to the original article. Full articles remain on the publishers' sites. Country tags and story groupings are automatic and may be imperfect. AI answers can contain errors; check the cited sources.</div>
   </div></footer></div>
