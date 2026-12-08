@@ -8,6 +8,7 @@ citation can never point at something that was not retrieved.
 """
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -390,6 +391,7 @@ def local_answer(mode, question, rows):
     qtok = tokens(question)
     generic = bool(_GENERAL.search(question) or re.search(r"\b(news|latest|happening|headlines)\b", question, re.I))
     cands = []
+    pool = []
     for i, r in enumerate(rows):
         text = _clean(r["summary"])
         sents = [x.strip() for x in _SENT.split(text) if len(x.strip()) > 35 and not _DROP.search(x)][:4]
@@ -397,12 +399,22 @@ def local_answer(mode, question, rows):
             sents = [r["title"].strip()]
         sents = [x if x[-1:] in ".!?\"”'" else x + "." for x in sents]
         for j, sn in enumerate(sents):
-            st = tokens(sn) | tokens(r["title"])
-            hit = len(qtok & st)
-            if qtok and not hit and not (generic and j == 0 and i < 4):
-                continue
-            score = hit * 2.0 + 1.0 / (1 + i * 0.35) + (0.4 if j == 0 else 0)
-            cands.append((score, i, j, sn, tokens(sn)))
+            pool.append((i, j, sn, tokens(sn), tokens(sn)))
+    # words that appear in few sentences (e.g. "hormuz") say more about relevance than common ones (e.g. "prices")
+    n = max(1, len(pool))
+    idf = {t: 1 + math.log((n + 1) / (1 + sum(1 for p_ in pool if t in p_[3]))) for t in qtok}
+    need = 2 if len(qtok) >= 3 else 1
+    for i, j, sn, st, tk in pool:
+        common = qtok & st
+        hit = sum(idf[t] for t in common)
+        if qtok and not (len(common) >= need) and not (generic and j == 0 and i < 4):
+            continue
+        cands.append((hit * 2.0 + 1.0 / (1 + i * 0.35) + (0.4 if j == 0 else 0), i, j, sn, tk))
+    if not cands and need == 2:   # long questions that no sentence matches twice: accept single matches
+        for i, j, sn, st, tk in pool:
+            hit = sum(idf[t] for t in qtok & st)
+            if hit:
+                cands.append((hit * 2.0 + 1.0 / (1 + i * 0.35), i, j, sn, tk))
     if not cands:
         return "I couldn't find reporting in WORLDVIEW that directly answers this. Try different words, a country name, or a broader topic."
     cands.sort(key=lambda x: -x[0])
