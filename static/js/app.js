@@ -135,11 +135,12 @@ async function home(el) {
   return stopFeed;
 }
 
+window.WV_renderTicker = renderTicker;
 function renderTicker(items) {
   const t = $("#ticker"); if (!t) return;
   if (!items?.length) { t.hidden = true; return; }
   t.hidden = false;
-  const html = items.map((a) => `<a href="#/article/${a.id}"><b>${timeAgo(a.published_at)}</b>${esc(a.title)}</a>`).join("");
+  const html = items.map((a) => a.id ? `<a href="#/article/${a.id}"><b>${timeAgo(a.published_at)}</b>${esc(a.title)}</a>` : `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer"><b>${timeAgo(a.published_at)}</b>${esc(a.title)}</a>`).join("");
   $(".run", t).innerHTML = html + html;
 }
 

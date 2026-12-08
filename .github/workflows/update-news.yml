@@ -1,0 +1,48 @@
+# Free, serverless WORLDVIEW: every few minutes GitHub fetches the news feeds, builds the static site and publishes it on GitHub Pages.
+name: Update news
+on:
+  schedule:
+    - cron: "*/5 * * * *"     # GitHub's shortest interval; runs can start a few minutes late
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Restore the news database from the last run
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: wv-db-${{ github.run_id }}
+          restore-keys: wv-db-
+      - name: Fetch news and build the static site
+        env:
+          WORLDVIEW_KEEP_DAYS: "7"
+        run: python tools/export_static.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

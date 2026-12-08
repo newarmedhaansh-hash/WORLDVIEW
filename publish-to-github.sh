@@ -6,8 +6,10 @@ echo "Uploading WORLDVIEW to GitHub"
 echo "Latest local version: $(git log --oneline | head -1)"
 echo
 if ! git remote get-url origin >/dev/null 2>&1; then
-  echo "First create an EMPTY private repo at https://github.com/new (name it worldview)."
-  printf "Paste its address (looks like https://github.com/YOUR-NAME/worldview.git): "
+  echo "First create an EMPTY repo at https://github.com/new with these two settings:"
+  echo "  - Name: YOUR-GITHUB-NAME.github.io   (exactly, e.g. if you are 'sam123' then 'sam123.github.io')"
+  echo "  - Visibility: PUBLIC   (free automatic updates need a public repo; your keys are never in it)"
+  printf "Paste its address (looks like https://github.com/YOUR-NAME/YOUR-NAME.github.io.git): "
   read -r URL
   URL="$(printf '%s' "$URL" | tr -d '[:space:]')"
   case "$URL" in https://github.com/*) ;; *) echo "That doesn't look like a GitHub address. Nothing changed."; exit 1 ;; esac
@@ -19,7 +21,8 @@ echo "Pushing. If asked to sign in: username = your GitHub name, password = a Pe
 echo "Make one at https://github.com/settings/tokens (classic, tick 'repo')."
 echo
 if git push -u origin main; then
-  echo; echo "Done. Refresh your GitHub repo page: you should see Dockerfile and render.yaml."
+  echo; echo "Done. Now in the repo: Settings > Pages > Source = GitHub Actions, then Actions tab > Update news > Run workflow."
+  echo "Your free site will be https://YOUR-NAME.github.io  (see DEPLOY-FREE.md)."
 else
   echo
   echo "The push failed. Common fixes:"
