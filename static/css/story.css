@@ -24,3 +24,11 @@
 
 .reader .body .src-line { font: 500 .78rem var(--sans); color: var(--muted); margin: -.5em 0 1.3em; }
 .reader .body .src-line a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* background (Wikipedia) cards */
+.bg-cards { display: grid; gap: 12px; margin-top: 10px; }
+.bg-card { display: flex; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.bg-card img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: var(--bg-2); }
+.bg-card h4 { margin: 0 0 2px; font-size: 1.02rem; } .bg-card p { margin: .5em 0; font-size: .92rem; line-height: 1.55; }
+.bg-card a { font-weight: 600; font-size: .85rem; color: var(--accent-ink); }
+@media (max-width: 520px) { .bg-card { flex-direction: column; } .bg-card img { width: 100%; height: 150px; } }

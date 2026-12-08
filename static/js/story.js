@@ -2,10 +2,54 @@
 // and (when an AI model is connected) a cited AI explainer built only from those reports.
 import { $, $$, esc, api, I, md, timeAgo, fullDate } from "./core.js";
 
+// ---- Background: short explanations of the people, places and organisations in the headline, from Wikipedia (CC BY-SA, linked).
+const NOT_ENTITY = new Set("The A An In On At For From With After Before Over Under As Is Are Was Were Why How What When Where Who Will Would Could Says Say Said New Live Watch Video Photos Podcast Opinion Analysis Breaking Update Explained Here Our Your This That These Those And But Not More Than Top Best First Last One Two Three Four Five Six Seven Eight Nine Ten Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December".split(" "));
+function entities(title) {
+  const words = title.replace(/[“”"]/g, "").split(/\s+/); const out = []; let cur = [];
+  const flush = () => { if (cur.length) { out.push(cur.join(" ")); cur = []; } };
+  words.forEach((w, i) => {
+    const bare = w.replace(/[^A-Za-z.'’-]/g, "").replace(/['’]s$/, "");
+    const norm1 = bare.charAt(0) + bare.slice(1).toLowerCase();
+    const cap = /^[A-Z][a-zA-Z.'’-]+$/.test(bare) && !NOT_ENTITY.has(norm1);
+    if (cap && bare.length > 2) cur.push(bare); else flush();
+    if (/[,:;]$/.test(w)) flush();
+  });
+  flush();
+  return [...new Set(out)].filter((e) => e.split(" ").length >= 2 || e.length > 4).slice(0, 4);
+}
+async function loadBackground(el, a) {
+  const host = $("#bg-wiki", el); if (!host || !a?.title) return;
+  const found = [];
+  for (const e of entities(a.title)) {
+    if (found.length >= 3) break;
+    try {
+      const sport = (a.categories || []).includes("sports");
+      const norm = (x) => (x || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+      const ctx = new Set((a.title + " " + (a.summary || "")).toLowerCase().match(/[a-z]{4,}/g) || []);
+      let pg = null;
+      for (const q of sport ? [`${e} football club`, e] : [e]) {
+        const sr = await (await fetch(`https://en.wikipedia.org/w/rest.php/v1/search/title?q=${encodeURIComponent(q)}&limit=5`)).json();
+        const ok = (sr.pages || []).filter((p) => { const t = norm(p.title); const w = norm(e); return t === w || (/^(fc|cf|afc|sc|as|ac) /.test(t) && t.endsWith(" " + w)) || t.startsWith(w + " ") && /^(fc|cf|afc|sc|united|city|club)\b|\b(politician|footballer|boxer|actor|singer|company|party)\b/.test(t.slice(w.length + 1) + " " + norm(p.description)); });
+        pg = ok.sort((x, y) => (norm(y.description).split(" ").filter((w) => ctx.has(w)).length) - (norm(x.description).split(" ").filter((w) => ctx.has(w)).length))[0] || (q === e ? (sr.pages || []).find((p) => norm(p.title) === norm(e)) : null);
+        if (pg) break;
+      }
+      if (!pg) continue;
+      const d = await (await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pg.key)}`)).json();
+      if (d.type !== "standard" || !d.extract || d.extract.length < 80) continue;
+      if (found.some((f) => f.title === d.title)) continue;
+      found.push(d);
+    } catch {}
+  }
+  if (!found.length) return;
+  host.innerHTML = `<div class="sec-head"><h2>Background</h2><span class="muted" style="font-size:.85rem">Who and what is in this story</span></div><div class="bg-cards">${found.map((d) => `<article class="bg-card">${d.thumbnail ? `<img src="${esc(d.thumbnail.source)}" alt="" loading="lazy">` : ""}<div><h4>${esc(d.title)}</h4>${d.description ? `<span class="muted">${esc(d.description)}</span>` : ""}<p>${esc(d.extract.length > 520 ? d.extract.slice(0, 520).replace(/\s+\S*$/, "") + "…" : d.extract)}</p><a href="${esc(d.content_urls?.desktop?.page || "#")}" target="_blank" rel="noopener noreferrer">Read more on Wikipedia ${I.ext}</a></div></article>`).join("")}</div><p class="muted" style="font-size:.78rem;margin-top:8px">Background text from Wikipedia, available under CC BY-SA 4.0. It describes the topic in general and may not reflect this week's events.</p>`;
+}
+
 export async function loadStory(el, id) {
   const box = $("#story-full", el);
   if (!box) return;
   let s;
+  if (!$("#bg-wiki", el)) box.insertAdjacentHTML("afterend", '<section id="bg-wiki" class="story-full" style="margin-top:28px"></section>');
+  api(`/api/article/${id}`).then((d) => loadBackground(el, d.article)).catch(() => {});
   try { s = await api(`/api/article/${id}/story`); } catch { box.remove(); return; }
   const cov = s.coverage;
   // --- the readable article text: paragraphs compiled from every publisher's own words

@@ -14,7 +14,7 @@ import httpx
 
 from . import db
 from .feeds import FEEDS, OPEN_LICENSE, classify, is_grim
-from .geo import detect_countries
+from .geo import detect_countries, title_order
 
 log = logging.getLogger("worldview.ingest")
 UA = "Mozilla/5.0 (compatible; WORLDVIEW-reader/1.0; +https://localhost)"
@@ -152,7 +152,11 @@ async def fetch_feed(client, feed):
             h["If-None-Match"] = etag
         if lm:
             h["If-Modified-Since"] = lm
-        r = await client.get(url, timeout=20, headers=h)
+        try:
+            r = await client.get(url, timeout=25, headers=h)
+        except Exception:
+            await asyncio.sleep(1.5)   # one retry: a busy cycle sometimes times out a healthy feed
+            r = await client.get(url, timeout=25, headers=h)
         if r.status_code == 304:
             return feed, NOT_MODIFIED
         if r.status_code == 200 and (r.headers.get("etag") or r.headers.get("last-modified")):
@@ -193,6 +197,9 @@ def normalise(feed, parsed):
         categories = [c for c in classify(title, summary, link, cats) if c != "junior"] if "junior" not in cats else ["junior"]
         hits = detect_countries(title, summary)
         countries = [iso for iso, _ in hits[:4]]
+        lead = [iso for iso in title_order(title) if iso in countries]
+        if lead:   # the country named first in the headline leads, e.g. "Tanzania woos Algerian investors" is about Tanzania
+            countries = [lead[0]] + [c for c in countries if c != lead[0]]
         if region and region not in countries:
             countries.append(region) if countries else countries.insert(0, region)
         out.append({
@@ -323,7 +330,7 @@ def recluster(hours=48):
         members.sort(key=lambda r: r["published_at"])
         label = members[-1]["title"]
         c.execute("INSERT INTO clusters(id,label,first_seen,last_seen,size) VALUES(?,?,?,?,?)",
-                  (root, label, members[0]["published_at"], members[-1]["published_at"], len(members)))
+                  (root, label, members[0]["published_at"], members[-1]["published_at"], len({m["source"] for m in members})))
         c.executemany("UPDATE articles SET cluster_id=? WHERE id=?", [(root, m["id"]) for m in members])
     c.commit()
 

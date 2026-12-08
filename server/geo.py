@@ -223,5 +223,15 @@ def detect_countries(title: str, summary: str = ""):
     return sorted(scores.items(), key=lambda kv: -kv[1])
 
 
+def title_order(title: str):
+    """ISO codes mentioned in the headline, in the order they appear (the first one is usually what the story is about)."""
+    first = {}
+    for pat, iso, w in _patterns:
+        m = pat.search(title or "")
+        if m and (iso not in first or m.start() < first[iso]):
+            first[iso] = m.start()
+    return [iso for iso, _ in sorted(first.items(), key=lambda kv: kv[1])]
+
+
 def countries_in_region(region: str):
     return [c for c in COUNTRIES.values() if region in c["regions"]]

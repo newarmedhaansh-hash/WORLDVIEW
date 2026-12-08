@@ -269,8 +269,6 @@ EXTRA = [
     ('Middle East Eye', 'https://www.middleeasteye.net/rss', ['world'], None, 'article'),
     ('Al-Monitor', 'https://www.al-monitor.com/rss', ['world'], None, 'article'),
     ('The National (UAE)', 'https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml', ['world'], 'AE', 'article'),
-    ('Daily Sabah', 'https://www.dailysabah.com/rssFeed/10', ['world'], 'TR', 'article'),
-    ('Daily Sabah', 'https://www.dailysabah.com/rssFeed/world', ['world'], 'TR', 'article'),
     ('Tehran Times', 'https://www.tehrantimes.com/rss', ['world'], 'IR', 'article'),
     ('Africanews', 'https://www.africanews.com/feed/rss', ['world'], None, 'article'),
     ('AllAfrica', 'https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf', ['world'], None, 'article'),
