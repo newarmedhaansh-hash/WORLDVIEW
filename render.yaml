@@ -20,3 +20,7 @@ services:
         generateValue: true
       - key: ANTHROPIC_API_KEY      # optional: turns on the AI features. You paste it in Render's dashboard.
         sync: false
+      - key: WORLDVIEW_LLM_PROVIDER # optional free AI instead of Claude: groq, gemini or openrouter
+        sync: false
+      - key: WORLDVIEW_LLM_API_KEY  # that provider's free key, pasted in Render's dashboard
+        sync: false

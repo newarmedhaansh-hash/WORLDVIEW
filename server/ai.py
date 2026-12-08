@@ -17,13 +17,82 @@ from . import db
 from .ingest import STOP
 
 log = logging.getLogger("worldview.ai")
-MODEL = os.environ.get("WORLDVIEW_MODEL", "claude-opus-5-5")
+# Two providers are supported:
+#   * Claude (set ANTHROPIC_API_KEY), paid per use.
+#   * Any OpenAI-compatible endpoint, including free tiers (Groq, Google Gemini, OpenRouter) and local Ollama.
+#     Set WORLDVIEW_LLM_API_KEY, WORLDVIEW_LLM_BASE_URL and WORLDVIEW_LLM_MODEL. Claude wins if both are set.
+PRESETS = {
+    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.0-flash"),
+    "openrouter": ("https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct:free"),
+    "ollama": ("http://localhost:11434/v1", "llama3.2"),
+}
+
+
+def _anthropic_on():
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+
+
+def _compat_cfg():
+    """(base_url, key, model) for the OpenAI-compatible provider, or None."""
+    preset = PRESETS.get(os.environ.get("WORLDVIEW_LLM_PROVIDER", "").lower())
+    base = os.environ.get("WORLDVIEW_LLM_BASE_URL") or (preset[0] if preset else "")
+    key = os.environ.get("WORLDVIEW_LLM_API_KEY", "")
+    if not base or not (key or "localhost" in base or "127.0.0.1" in base):
+        return None
+    model = os.environ.get("WORLDVIEW_LLM_MODEL") or (preset[1] if preset else "")
+    return (base.rstrip("/"), key, model) if model else None
+
+
+_USE_COMPAT = (not _anthropic_on()) and _compat_cfg() is not None
+MODEL = (_compat_cfg()[2] if _USE_COMPAT else os.environ.get("WORLDVIEW_MODEL", "claude-opus-5-5"))
 
 _client = None
 
 
 def available():
-    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+    return _anthropic_on() or _compat_cfg() is not None
+
+
+def _compat_chat(system, messages, max_tokens, stream):
+    """POST to an OpenAI-compatible /chat/completions. Returns an httpx context-managed response."""
+    import httpx
+    base, key, model = _compat_cfg()
+    body = {"model": model, "max_tokens": min(max_tokens, int(os.environ.get("WORLDVIEW_LLM_MAX_TOKENS", "3000"))),
+            "messages": [{"role": "system", "content": system}] + messages, "stream": stream, "temperature": 0.3}
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    return httpx, base + "/chat/completions", body, headers
+
+
+def _compat_stream(system, messages, max_tokens):
+    httpx, url, body, headers = _compat_chat(system, messages, max_tokens, True)
+    with httpx.stream("POST", url, json=body, headers=headers, timeout=httpx.Timeout(60, read=120)) as r:
+        if r.status_code >= 400:
+            r.read()
+            raise RuntimeError(f"HTTP {r.status_code}")
+        for line in r.iter_lines():
+            if not line.startswith("data:"):
+                continue
+            d = line[5:].strip()
+            if d == "[DONE]":
+                break
+            try:
+                delta = json.loads(d)["choices"][0].get("delta", {}).get("content")
+            except Exception:
+                continue
+            if delta:
+                yield delta
+
+
+def _compat_complete(system, user, max_tokens):
+    httpx, url, body, headers = _compat_chat(system, [{"role": "user", "content": user}], max_tokens, False)
+    for attempt in range(2):
+        r = httpx.post(url, json=body, headers=headers, timeout=90)
+        if r.status_code == 429 and attempt == 0:
+            time.sleep(3)
+            continue
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"]
 
 
 def client():
@@ -274,7 +343,7 @@ def stream_answer(mode, messages, rows, age=None, effort="low", extra_instructio
     yield _sse("sources", source_cards(rows))
     question = messages[-1]["content"] if messages else ""
     if not available():
-        yield _sse("delta", {"text": _fallback_answer(question, rows, "no API key is configured on the server")})
+        yield _sse("delta", {"text": _fallback_answer(question, rows, "no AI key is configured on the server")})
         yield _sse("done", {"model": None, "fallback": True})
         return
 
@@ -285,6 +354,11 @@ def stream_answer(mode, messages, rows, age=None, effort="low", extra_instructio
     instruction = f"\n\n{extra_instruction}" if extra_instruction else ""
     last["content"] = f"{ctx}\n\n---\nUser request: {last['content']}{instruction}"
     try:
+        if _USE_COMPAT:
+            for text in _compat_stream(sys_prompt, msgs, 16000 if mode == "research" else 4000):
+                yield _sse("delta", {"text": text})
+            yield _sse("done", {"model": MODEL})
+            return
         kwargs = dict(
             model=MODEL,
             max_tokens=16000 if mode == "research" else 4000,
@@ -300,10 +374,12 @@ def stream_answer(mode, messages, rows, age=None, effort="low", extra_instructio
             yield _sse("delta", {"text": "\n\nI can't help with that request. If you think this is a mistake, try rephrasing it."})
         yield _sse("done", {"model": final.model, "stop": final.stop_reason})
     except Exception as ex:  # surface a clean error rather than a broken stream
-        log.exception("claude call failed")
+        log.exception("AI call failed")
         name = type(ex).__name__
+        if _USE_COMPAT:
+            name = "RateLimitError" if "429" in str(ex) else ("AuthenticationError" if any(c in str(ex) for c in ("401", "403")) else name)
         msg = {"AuthenticationError": "the API key was rejected", "RateLimitError": "rate limit reached, try again shortly",
-               "APIConnectionError": "could not reach the Anthropic API"}.get(name, name)
+               "APIConnectionError": "could not reach the AI service"}.get(name, name)
         yield _sse("error", {"message": f"The AI service had a problem: {msg}."})
         yield _sse("done", {"model": None, "error": True})
 
@@ -313,6 +389,8 @@ def complete(system, user, max_tokens=1200, effort="low"):
     if not available():
         return None
     try:
+        if _USE_COMPAT:
+            return _compat_complete(system, user, max_tokens)
         r = client().beta.messages.create(model=MODEL, max_tokens=max_tokens, system=system,
                                           messages=[{"role": "user", "content": user}],
                                           output_config={"effort": effort})

@@ -29,6 +29,11 @@ GitHub will ask you to sign in the first time. Your API key and database are NOT
 
 The site fills itself with news within a minute of the first start and then refreshes every 5 minutes.
 
+## Free AI (no Anthropic key)
+On your Mac: double-click `SET-FREE-AI.command` and pick Groq, Gemini or OpenRouter (each has a free key; check their pages for current limits).
+On Render: add `WORLDVIEW_LLM_PROVIDER` (e.g. `groq`) and `WORLDVIEW_LLM_API_KEY`. If an Anthropic key is also set, Claude is used.
+Free tiers have rate limits and their own data terms, so do not type personal information into the AI.
+
 ## Safety built in for a public site
 - Maintenance endpoints (`/api/refresh`) only work from the server itself or with the `WORLDVIEW_ADMIN_TOKEN` that Render generates.
 - AI requests are rate-limited per visitor (25 per 10 minutes) so nobody can run up your AI bill.
