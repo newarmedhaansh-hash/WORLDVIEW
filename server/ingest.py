@@ -139,10 +139,24 @@ def to_ts(e):
     return int(time.time())
 
 
+NOT_MODIFIED = object()
+_VALID = {}   # url -> (etag, last_modified): lets a feed that hasn't changed answer "304" instead of resending everything
+
+
 async def fetch_feed(client, feed):
     publisher, url, cats, region, kind = feed
     try:
-        r = await client.get(url, timeout=20)
+        h = {}
+        etag, lm = _VALID.get(url, (None, None))
+        if etag:
+            h["If-None-Match"] = etag
+        if lm:
+            h["If-Modified-Since"] = lm
+        r = await client.get(url, timeout=20, headers=h)
+        if r.status_code == 304:
+            return feed, NOT_MODIFIED
+        if r.status_code == 200 and (r.headers.get("etag") or r.headers.get("last-modified")):
+            _VALID[url] = (r.headers.get("etag"), r.headers.get("last-modified"))
         if r.status_code != 200:
             log.warning("feed %s -> %s", url, r.status_code)
             return feed, None
@@ -352,6 +366,8 @@ def _process(results):
         if parsed is None:
             continue
         ok += 1
+        if parsed is NOT_MODIFIED:
+            continue
         total += store(normalise(feed, parsed))
     return ok, total
 
@@ -368,12 +384,14 @@ async def run_once():
                                  follow_redirects=True, http2=False) as client:
         results = await asyncio.gather(*(one(client, f) for f in FEEDS))
     ok, total = await asyncio.to_thread(_process, results)
-    imgs = await backfill_images()
+    imgs = await backfill_images() if total else 0
 
     def finish():
-        recluster()
+        if total:
+            recluster()
         prune(int(os.environ.get("WORLDVIEW_KEEP_DAYS", "30")))
-        make_notifications(started)
+        if total:
+            make_notifications(started)
     await asyncio.to_thread(finish)
     db.meta_set("last_ingest", int(time.time()))
     log.info("ingest: %d/%d feeds ok, %d rows touched, %d images backfilled, %ds", ok, len(FEEDS), total, imgs, int(time.time()) - started)
