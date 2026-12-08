@@ -1,5 +1,5 @@
 // "The full story" block on the article page: every publisher's account, a timeline,
-// and (when an API key is set) a cited AI explainer built only from those reports.
+// and (when an AI model is connected) a cited AI explainer built only from those reports.
 import { $, $$, esc, api, I, md, timeAgo, fullDate } from "./core.js";
 
 export async function loadStory(el, id) {
@@ -31,7 +31,7 @@ export async function loadStory(el, id) {
   const reports = `<h3 class="sf-h">What each publisher reports</h3><div class="reports">${cov.map((c) => `<article class="rep${c.is_base ? " base" : ""}" id="src-${c.n}"><div class="rep-h"><span class="num">${c.n}</span><b>${esc(c.source)}</b><span class="muted">${timeAgo(c.published_at)}</span></div><a href="#/article/${c.id}"><h4>${esc(c.title)}</h4></a>${c.summary ? `<p>${esc(c.summary)}</p>` : ""}<a class="rep-link" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">Read at ${esc(c.source)} ${I.ext}</a></article>`).join("")}</div>`;
   const aiBox = s.ai_available
     ? `<div id="explainer" class="explainer"><h3 class="sf-h">${spark}Explainer</h3><p class="muted" id="ex-status">Writing an explainer from these reports…</p></div>`
-    : `<div class="explainer off"><h3 class="sf-h">Explainer</h3><p class="muted">A longer AI-written explainer with citations appears here once an Anthropic API key is set on the server (<code>export ANTHROPIC_API_KEY=…</code> before <code>./run.sh</code>).</p></div>`;
+    : `<div class="explainer off"><h3 class="sf-h">Explainer</h3><p class="muted">A longer AI-written explainer is not switched on for this site right now. The reports below tell the full story in each publisher's own words.</p></div>`;
   box.innerHTML = head + aiBox + timeline + reports +
     `<p class="muted" style="font-size:.78rem;margin-top:10px">Built from publishers' own headlines and summaries, grouped automatically by similarity. Always check the originals.</p>`;
 

@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timezone
 
 from . import db
-from .ingest import STOP
+from .ingest import STOP, tokens
 
 log = logging.getLogger("worldview.ai")
 # Two providers are supported:
@@ -338,13 +338,102 @@ def _fallback_answer(question, rows, reason):
     return "\n".join(lines)
 
 
+_SENT = re.compile(r"(?<!\bU\.S\.)(?<!\bU\.K\.)(?<!\bDec\.)(?<!\bJan\.)(?<!\bFeb\.)(?<!\bMar\.)(?<!\bApr\.)(?<!\bAug\.)(?<!\bSep\.)(?<!\bSept\.)(?<!\bOct\.)(?<!\bNov\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<!\bNo\.)(?<!\bGen\.)(?<!\bSen\.)(?<!\bRep\.)(?<!\bCol\.)(?<!\bInc\.)(?<!\bLtd\.)(?<!\bvs\.)(?<=[.!?])\s+(?=[A-Z0-9\"'“])")
+_DROP = re.compile(r"(\[…\]|\.\.\.$|…$|\bread more\b|\bsubscribe\b|\bclick here\b|\bsign up\b)", re.I)
+
+
+def _clean(t):
+    t = re.sub(r"^[A-Z][A-Za-z .,'-]{2,30}\s*\((?:AP|Reuters|AFP|CNN)\)\s*[—–-]\s*", "", (t or "").strip())
+    return re.sub(r"([a-z0-9][.!?])([A-Z])", r"\1 \2", t)
+
+
+def _lead(r, n=2):
+    text = _clean(r["summary"])
+    sents = [x.strip() for x in _SENT.split(text) if len(x.strip()) > 30 and not _DROP.search(x)][:n] or [r["title"].strip()]
+    return " ".join(x if x[-1:] in ".!?\"”'" else x + "." for x in sents)
+
+
+def _local_action(action, rows):
+    """Article-page buttons when no language model is connected: the ones that only need the reporting itself still work."""
+    if action in ("summarise", "simple"):
+        seen, pts = [], []
+        for i, r in enumerate(rows[:6]):
+            sn = _lead(r, 1)
+            tk = tokens(sn)
+            if any(len(tk & t) / max(1, len(tk | t)) > 0.55 for t in seen):
+                continue
+            seen.append(tk)
+            pts.append(f"- {sn} [{i + 1}]" if action == "summarise" else f"{sn} [{i + 1}]")
+        head = "**Key points from the reporting:**\n\n" if action == "summarise" else "**In plain terms:** "
+        return head + ("\n".join(pts) if action == "summarise" else " ".join(pts)) + "\n\n*Assembled from the publishers' own summaries.*"
+    if action == "compare":
+        by = {}
+        for i, r in enumerate(rows):
+            by.setdefault(r["source"], (i, r))
+        if len(by) < 2:
+            return "Only one publisher's report is available for this story so far, so there is nothing to compare yet."
+        return "**How each publisher reports it:**\n\n" + "\n\n".join(f"**{src}** [{i + 1}]: {_lead(r, 2)}" for src, (i, r) in list(by.items())[:6])
+    return ("This question needs a connected AI model to analyse properly, and none is switched on for this site right now. "
+            "Here is what the reporting itself says:\n\n" + "\n\n".join(f"{_lead(r, 2)} [{i + 1}]" for i, r in enumerate(rows[:3])))
+
+
+def local_answer(mode, question, rows):
+    """Built-in answer writer that needs no AI service: picks the sentences in the retrieved reporting that best
+    match the question, removes repeats, and writes them as short cited paragraphs. It only restates what
+    publishers said, so it cannot invent facts."""
+    rows = list(rows)[:8]
+    action = next((k for k, v in QUICK_ACTIONS.items() if v == question), None)
+    if action and rows:
+        return _local_action(action, rows)
+    if not rows:
+        return "I couldn't find recent reporting in WORLDVIEW that matches this. Try different words, a country name, or a broader topic."
+    qtok = tokens(question)
+    generic = bool(_GENERAL.search(question) or re.search(r"\b(news|latest|happening|headlines)\b", question, re.I))
+    cands = []
+    for i, r in enumerate(rows):
+        text = _clean(r["summary"])
+        sents = [x.strip() for x in _SENT.split(text) if len(x.strip()) > 35 and not _DROP.search(x)][:4]
+        if not sents:
+            sents = [r["title"].strip()]
+        sents = [x if x[-1:] in ".!?\"”'" else x + "." for x in sents]
+        for j, sn in enumerate(sents):
+            st = tokens(sn) | tokens(r["title"])
+            hit = len(qtok & st)
+            if qtok and not hit and not (generic and j == 0 and i < 4):
+                continue
+            score = hit * 2.0 + 1.0 / (1 + i * 0.35) + (0.4 if j == 0 else 0)
+            cands.append((score, i, j, sn, tokens(sn)))
+    if not cands:
+        return "I couldn't find reporting in WORLDVIEW that directly answers this. Try different words, a country name, or a broader topic."
+    cands.sort(key=lambda x: -x[0])
+    chosen = []
+    for sc, i, j, sn, tk in cands:
+        if any(len(tk & c[4]) / max(1, len(tk | c[4])) > 0.55 for c in chosen):
+            continue
+        chosen.append((sc, i, j, sn, tk))
+        if len(chosen) >= (2 if mode == "junior" else 5):
+            break
+    chosen.sort(key=lambda x: (x[1], x[2]))
+    cite = (lambda i: "") if mode == "junior" else (lambda i: f" [{i + 1}]")
+    body = [f"{sn.rstrip()}{cite(i)}" for _, i, _, sn, _ in chosen]
+    if mode == "junior":
+        return "Here is what I found: " + " ".join(body)
+    head = {"factcheck": "**I can't judge whether a claim is true by myself.** Here is what the reporting in WORLDVIEW says about it, so you can compare:",
+            "research": "**Here is what publishers are reporting on this**, assembled from the most relevant stories:"}.get(mode, "**Here is what publishers are reporting on this:**")
+    paras = [" ".join(body[:2])] + ([" ".join(body[2:])] if len(body) > 2 else [])
+    pubs = sorted({rows[i]["source"] for _, i, _, _, _ in chosen})
+    return head + "\n\n" + "\n\n".join(paras) + f"\n\n*Built from {len(pubs)} publisher{'s' if len(pubs) != 1 else ''}' own summaries ({', '.join(pubs[:4])}{'…' if len(pubs) > 4 else ''}). Open the numbered sources for the full reports.*"
+
+
 def stream_answer(mode, messages, rows, age=None, effort="low", extra_instruction=None):
     """Yield SSE strings: sources, delta*, done. `messages` is the chat history (role/content)."""
     yield _sse("sources", source_cards(rows))
     question = messages[-1]["content"] if messages else ""
     if not available():
-        yield _sse("delta", {"text": _fallback_answer(question, rows, "no AI key is configured on the server")})
-        yield _sse("done", {"model": None, "fallback": True})
+        txt = local_answer(mode, question, rows)
+        for k in range(0, len(txt), 60):
+            yield _sse("delta", {"text": txt[k:k + 60]})
+        yield _sse("done", {"model": "WORLDVIEW quick answers", "fallback": True})
         return
 
     sys_prompt = system_prompt(mode, age)

@@ -51,7 +51,7 @@ export function createChat(root, { endpoint, mode = "chat", intro = "", onConver
       }
       prose.innerHTML = (acc ? md(acc, sources.length) : errored ? "" : "<p>No answer was returned.</p>") + (errMsg ? `<p style="color:var(--red)">${esc(errMsg)}</p>` : "");
       $(".src-wrap", box).innerHTML = renderSources(box, sources);
-      if (disclaimer && !errored) $(".src-wrap", box).insertAdjacentHTML("beforeend", `<div class="disclaimer">${(typeof mode === "function" ? mode() : mode) === "factcheck" ? "<strong>AI-generated assessment, not an official fact-check.</strong> " : ""}${fallback ? "AI is offline, so this is a list of matching reporting rather than an answer. " : "AI can make mistakes. "}Based on headlines and summaries WORLDVIEW has indexed; open the sources to read the original reporting.</div>`);
+      if (disclaimer && !errored) $(".src-wrap", box).insertAdjacentHTML("beforeend", `<div class="disclaimer">${(typeof mode === "function" ? mode() : mode) === "factcheck" ? "<strong>AI-generated assessment, not an official fact-check.</strong> " : ""}${fallback ? "Quick-answer mode: this restates what publishers reported and is not an AI analysis. " : "AI can make mistakes. "}Based on headlines and summaries WORLDVIEW has indexed; open the sources to read the original reporting.</div>`);
       wireCites(box);
     } catch (e) {
       if (e.name !== "AbortError") prose.innerHTML = `<p style="color:var(--red)">${esc(e.message || "Something went wrong.")}</p>`;
@@ -75,7 +75,7 @@ export function createChat(root, { endpoint, mode = "chat", intro = "", onConver
   };
 }
 const inputBar = (ph) => `<div class="ai-input"><form><textarea rows="1" placeholder="${esc(ph)}" aria-label="Message"></textarea><button class="send" type="submit" aria-label="Send">${I.send}</button></form></div>`;
-const offlineBanner = () => state.meta.ai_available ? "" : `<div class="banner warn"><strong>AI is not connected.</strong> The server has no Anthropic API key, so questions return matching reporting instead of written answers. Set <code>ANTHROPIC_API_KEY</code> and restart the server to enable answers.</div>`;
+const offlineBanner = () => state.meta.ai_available ? "" : `<div class="banner warn"><strong>Quick-answer mode.</strong> A full AI model is not switched on for this site right now, so answers are assembled directly from publishers' own summaries, with numbered sources. They only restate what was reported.</div>`;
 
 // ---------------------------------------------------------------- drawer (article-aware)
 let drawerChat = null, drawerCtx = null;
