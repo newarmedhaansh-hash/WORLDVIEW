@@ -75,7 +75,12 @@ export function createChat(root, { endpoint, mode = "chat", intro = "", onConver
   };
 }
 const inputBar = (ph) => `<div class="ai-input"><form><textarea rows="1" placeholder="${esc(ph)}" aria-label="Message"></textarea><button class="send" type="submit" aria-label="Send">${I.send}</button></form></div>`;
-const offlineBanner = () => state.meta.ai_available ? "" : `<div class="banner warn"><strong>Quick-answer mode.</strong> A full AI model is not switched on for this site right now, so answers are assembled directly from publishers' own summaries, with numbered sources. They only restate what was reported.</div>`;
+const offlineBanner = () => {
+  const od = localStorage.getItem("wv_ondevice") === "1" && !!navigator.gpu;
+  if (od) return `<div class="banner"><strong>On-device AI is on.</strong> Answers are written by a small AI model running privately in your browser, from the numbered reporting. It can make mistakes. <button class="btn sm" data-ondevice="off" style="margin-left:6px">Turn off</button></div>`;
+  if (state.meta.ai_available) return "";
+  return `<div class="banner warn"><strong>Quick-answer mode.</strong> Answers are assembled directly from publishers' own summaries, with numbered sources. They only restate what was reported.${navigator.gpu ? ` <button class="btn sm primary" data-ondevice="on" style="margin-left:6px">Turn on free on-device AI</button><small style="display:block;margin-top:4px">Runs privately in your browser. One-time download of several hundred MB; needs a recent desktop browser. Nothing is sent to any AI company.</small>` : ""}</div>`;
+};
 
 // ---------------------------------------------------------------- drawer (article-aware)
 let drawerChat = null, drawerCtx = null;

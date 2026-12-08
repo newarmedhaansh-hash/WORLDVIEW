@@ -8,6 +8,7 @@ import * as J from "./junior.js";
 import * as F from "./fun.js";
 import { initExtras } from "./extras.js";
 import { pages } from "./pages.js";
+import * as OD from "./ondevice.js";
 
 const routes = [
   [/^$/, home],
@@ -231,6 +232,7 @@ async function boot() {
   shell();
   AI.initDrawer();
   initExtras();
+  OD.install();
   api("/api/articles?hours=8&limit=14&category=world").then(renderTicker).catch(() => {});
   if (state.me.unseen_notifications) { const b = $("#bell-n"); b.hidden = false; b.textContent = state.me.unseen_notifications; }
   addEventListener("hashchange", render);
