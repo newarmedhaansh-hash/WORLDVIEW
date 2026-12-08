@@ -8,6 +8,22 @@ export async function loadStory(el, id) {
   let s;
   try { s = await api(`/api/article/${id}/story`); } catch { box.remove(); return; }
   const cov = s.coverage;
+  // --- the readable article text: paragraphs compiled from every publisher's own words
+  const paras = (s.brief && s.brief.paragraphs) || [];
+  const body = $(".reader .body", el);
+  if (body && !s.base_full && paras.length >= 2) {
+    body.innerHTML = paras.map((p) => `<p>${esc(p.text)}</p><p class="src-line">Reported by ${p.sources.map((x) => `<a href="#src-${x.n}" data-src="${x.n}">${esc(x.source)}</a>`).join(", ")}</p>`).join("");
+    const note = body.nextElementSibling;
+    if (note && note.classList.contains("muted")) note.textContent = `Compiled from the summaries ${s.publishers} publisher${s.publishers === 1 ? "" : "s"} supplied for this story, in their own words. Their complete articles are linked below.`;
+    const words = paras.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
+    $$(".byline span", el).forEach((sp) => { if (/min summary/.test(sp.textContent)) sp.textContent = `${Math.max(1, Math.round(words / 200))} min read`; });
+    $$("a[data-src]", body).forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const r = $("#src-" + a.dataset.src, el); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.classList.add("flash"); setTimeout(() => r.classList.remove("flash"), 1600); } }));
+  }
+  if (cov.length <= 1) {
+    const src = cov[0] ? cov[0].source : "the publisher";
+    box.innerHTML = `<div class="sec-head"><h2>About this story</h2></div><p class="muted" style="margin:6px 0">So far only ${esc(src)} has reported this, and publishers share just a short summary of their stories. WORLDVIEW will add other publishers' reports here as they appear. For the complete article, use the button above.</p>`;
+    return;
+  }
   const spark = I.spark.replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"');
   const head = `<div class="sec-head"><h2>The full story</h2><span class="muted" style="font-size:.85rem">${cov.length} report${cov.length === 1 ? "" : "s"} from ${s.publishers} publisher${s.publishers === 1 ? "" : "s"}</span></div>`;
   const timeline = s.timeline.length > 1

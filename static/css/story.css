@@ -21,3 +21,6 @@
 .rep-link { font-size: .8rem; text-decoration: underline; }
 .rep-link svg { width: 12px; height: 12px; vertical-align: -1px; margin-left: 3px; }
 .rep-link { display: inline-flex; align-items: center; }
+
+.reader .body .src-line { font: 500 .78rem var(--sans); color: var(--muted); margin: -.5em 0 1.3em; }
+.reader .body .src-line a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }

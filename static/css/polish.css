@@ -52,7 +52,7 @@ nav.cats a:hover::after, nav.cats a.on::after, nav.cats a[aria-current]::after {
 
 /* reader: comfortable measure, calmer rhythm */
 .reader { --measure: 68ch; }
-.reader .body { max-width: var(--measure); hyphens: auto; }
+.reader .body { max-width: var(--measure); hyphens: manual; }
 .reader h1 { letter-spacing: -.02em; line-height: 1.08; }
 .reader .dek { max-width: 60ch; }
 .know { box-shadow: 0 10px 30px -22px rgba(11, 31, 58, .5); }

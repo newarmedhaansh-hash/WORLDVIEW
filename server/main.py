@@ -418,15 +418,91 @@ def article(aid: int, x_user_id: str = Header(None)):
 
 
 def _story_rows(aid):
-    a = db.conn().execute("SELECT * FROM articles WHERE id=?", (aid,)).fetchone()
+    """The story's base article plus only reports that are genuinely about the same thing (same cluster or strong word overlap)."""
+    c = db.conn()
+    a = c.execute("SELECT * FROM articles WHERE id=?", (aid,)).fetchone()
     if not a:
         raise HTTPException(404, "Article not found")
-    rows = [r for r in ai.retrieve(f"{a['title']} {a['summary'] or ''}", k=10, days=14, article_id=aid) if not r["is_video"]]
+    base_t = ingest.tokens(a["title"])
+    base_all = base_t | ingest.tokens((a["summary"] or "")[:300])
+    pool = {}
+    if a["cluster_id"]:
+        for r in c.execute("SELECT * FROM articles WHERE cluster_id=? AND is_video=0 ORDER BY published_at DESC LIMIT 14", (a["cluster_id"],)):
+            t = ingest.tokens(r["title"])
+            # clusters can chain loosely related stories: keep only members that really share the subject
+            if r["id"] == aid or (len(base_t & t) >= 1 and len(base_all & (t | ingest.tokens((r["summary"] or "")[:300]))) >= 3):
+                pool[r["id"]] = r
+    for r in ai.retrieve(f"{a['title']} {a['summary'] or ''}", k=12, days=14, article_id=aid):
+        if r["is_video"] or r["id"] in pool:
+            continue
+        t = ingest.tokens(r["title"])
+        if len(base_t & t) >= 2 and len(base_all & (t | ingest.tokens((r["summary"] or "")[:300]))) >= 4:
+            pool[r["id"]] = r
+    pool.pop(aid, None)
+    rows = [a] + sorted(pool.values(), key=lambda r: -r["published_at"])[:11]
     return a, rows
 
 
 def _story_key(aid, rows):
     return f"explain:{aid}:" + ",".join(str(r["id"]) for r in rows)
+
+
+_JUNK = re.compile(r"(appeared first on|continue reading|read more|click here|subscribe|sign up|newsletter|follow us|advertisement|\bphoto:|\bimage:|\bwatch:|\blisten:)", re.I)
+_DATELINE = re.compile(r"^[A-Z][A-Z .'’/-]{2,30}(?:,[^-–—]{0,28})?\s[-–—]\s+")
+
+
+def _sents(text):
+    t = re.sub(r"\s+", " ", text or "").strip()
+    t = _DATELINE.sub("", t)
+    out = []
+    for p in re.split(r"(?<=[.!?])[\"”’']?\s+(?=[A-Z0-9\"“‘'])", t):
+        p = p.strip()
+        if len(p) < 35 or len(p) > 250 or _JUNK.search(p) or p.endswith(("…", "...")):
+            continue
+        if p[-1] not in ".!?\"”’'":
+            p += "."
+        out.append(p)
+    return out
+
+
+def _brief(rows, base_id):
+    """Write the story in plain paragraphs from what publishers said. Every sentence is a publisher's own, with sources shown."""
+    base = next(r for r in rows if r["id"] == base_id)
+    anchor = ingest.tokens(base["title"]) | ingest.tokens((base["summary"] or "")[:300])
+    items = []   # {text, toks, srcs:{n:source}, base:bool}
+    for n, r in enumerate(rows, 1):
+        for sent in _sents(r["summary"]):
+            tk = ingest.tokens(sent)
+            if not tk or (r["id"] != base_id and not (anchor & tk)):
+                continue
+            for it in items:
+                inter = len(tk & it["toks"])
+                if inter / max(1, min(len(tk), len(it["toks"]))) >= 0.7 and inter / max(1, len(tk | it["toks"])) >= 0.5:
+                    it["srcs"][n] = r["source"]
+                    if len(sent) > len(it["text"]) and not it["base"]:
+                        it["text"], it["toks"] = sent, tk
+                    break
+            else:
+                items.append({"text": sent, "toks": tk, "srcs": {n: r["source"]}, "base": r["id"] == base_id})
+    if not items:
+        return {"paragraphs": [], "publishers": 1}
+    lead = [i for i in items if i["base"]]
+    rest = sorted([i for i in items if not i["base"]], key=lambda i: (-len(i["srcs"]), -len(i["text"])))
+    ordered = (lead + rest)[:14]
+    paras, cur = [], []
+    for it in ordered:
+        cur.append(it)
+        if len(cur) == (2 if not paras else 3):
+            paras.append(cur); cur = []
+    if cur:
+        paras.append(cur)
+    out = []
+    for g in paras:
+        srcs = {}
+        for it in g:
+            srcs.update(it["srcs"])
+        out.append({"text": " ".join(i["text"] for i in g), "sources": [{"n": n, "source": srcs[n]} for n in sorted(srcs)]})
+    return {"paragraphs": out, "publishers": len({r["source"] for r in rows})}
 
 
 @app.get("/api/article/{aid}/story")
@@ -437,8 +513,8 @@ def article_story(aid: int):
             "published_at": r["published_at"], "image": r["image"] or None, "is_base": r["id"] == aid} for i, r in enumerate(rows)]
     timeline = sorted(cov, key=lambda x: x["published_at"])
     hit = db.conn().execute("SELECT value FROM ai_cache WHERE key=?", (_story_key(aid, rows),)).fetchone()
-    return {"coverage": cov, "timeline": timeline, "publishers": len({c["source"] for c in cov}),
-            "ai_available": ai.available(), "explainer": json.loads(hit[0]) if hit else None}
+    return {"coverage": cov, "timeline": timeline, "publishers": len({c["source"] for c in cov}), "brief": _brief(rows, aid),
+            "base_full": bool(a["full_text"]), "ai_available": ai.available(), "explainer": json.loads(hit[0]) if hit else None}
 
 
 @app.post("/api/article/{aid}/explainer", dependencies=[explain_limit])
