@@ -1,5 +1,6 @@
 """Fetches publisher feeds, normalises items, classifies, geotags and clusters them."""
 import asyncio
+import os
 import calendar
 import html
 import json
@@ -371,7 +372,7 @@ async def run_once():
 
     def finish():
         recluster()
-        prune()
+        prune(int(os.environ.get("WORLDVIEW_KEEP_DAYS", "30")))
         make_notifications(started)
     await asyncio.to_thread(finish)
     db.meta_set("last_ingest", int(time.time()))

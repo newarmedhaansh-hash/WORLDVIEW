@@ -3,7 +3,13 @@
 Result: a normal `https://…` address that anyone can open in Chrome or Safari, on any phone or computer, and that keeps
 collecting news 24/7 even when your Mac is off. Takes about 15 minutes. You need two free accounts.
 
-## What it costs
+## FREE version (default `render.yaml`)
+Costs nothing. Two limits to know:
+1. **It sleeps** when nobody visits for ~15 minutes, and the first visitor then waits up to a minute. To keep it awake, make a free account at https://uptimerobot.com, add an **HTTP(s) monitor** for `https://YOUR-APP.onrender.com/healthz` every 5 minutes. A free Render service has enough monthly hours to run all month.
+2. **No permanent disk.** When Render restarts it, the news database is rebuilt from the feeds in about a minute (last 7 days). Only saved items and reading history are lost. If you want them kept, use `render-paid.yaml.example` instead (rename it to `render.yaml`).
+Free plans and their limits change, so check render.com/pricing before relying on them.
+
+## What the paid version costs
 Always-on hosting is not free (free plans go to sleep, and a sleeping site stops collecting news).
 This guide uses **Render**'s "Starter" web service plus a small disk. Check Render's pricing page for the current price
 (roughly the cost of a coffee or two per month at the time of writing).
