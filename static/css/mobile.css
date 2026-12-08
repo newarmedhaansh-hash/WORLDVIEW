@@ -60,3 +60,9 @@
   .logo { font-size: 1.02rem; letter-spacing: .02em; }
   .hdr-actions .icon-btn { min-width: 36px; }
 }
+
+/* nothing in the page may be wider than the phone: rows of buttons wrap instead of being cut off */
+@media (max-width: 640px) {
+  .page-head > div:last-child, .page-head .actions { flex-wrap: wrap; }
+  .btn.sm { max-width: 100%; white-space: normal; text-align: left; }
+}
