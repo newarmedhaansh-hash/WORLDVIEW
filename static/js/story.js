@@ -23,7 +23,7 @@ async function loadBackground(el, a) {
   for (const e of entities(a.title)) {
     if (found.length >= 3) break;
     try {
-      const sport = (a.categories || []).includes("sports");
+      const sport = (a.categories || []).includes("sports") || /\b(football|soccer|la liga|premier league|champions league|midfielder|striker|goalkeeper|manager|transfer|coach|fixture|derby)\b/i.test(a.title + " " + (a.summary || ""));
       const norm = (x) => (x || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
       const ctx = new Set((a.title + " " + (a.summary || "")).toLowerCase().match(/[a-z]{4,}/g) || []);
       let pg = null;
