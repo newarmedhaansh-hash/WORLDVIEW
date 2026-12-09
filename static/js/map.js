@@ -3,7 +3,7 @@ import { $, $$, esc, api, state, I, card, timeAgo, setTitle, toggleFollow, isFol
 const FILTERS = [["", "All"], ["world", "World"], ["politics", "Politics"], ["business", "Business"], ["economics", "Economy"], ["climate", "Environment"], ["health", "Health"], ["science", "Science"], ["technology", "Technology"], ["sports", "Sports"]];
 
 let geo;
-async function boundaries() { return (geo ||= await (await fetch("/vendor/countries.json")).json()); }
+async function boundaries() { return (geo ||= await (await fetch((window.WV_BASE || "") + "/vendor/countries.json")).json()); }
 
 // A self-contained basemap drawn from Natural Earth country boundaries (public domain).
 // No tile server, no API key, and it follows the light/dark theme.
