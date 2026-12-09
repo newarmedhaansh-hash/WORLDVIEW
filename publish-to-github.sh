@@ -7,7 +7,7 @@ echo "Latest local version: $(git log --oneline | head -1)"
 echo
 if ! git remote get-url origin >/dev/null 2>&1; then
   echo "First create an EMPTY repo at https://github.com/new with these two settings:"
-  echo "  - Name: YOUR-GITHUB-NAME.github.io   (exactly, e.g. if you are 'sam123' then 'sam123.github.io')"
+  echo "  - Any name works (e.g. WORLDVIEW). Naming it YOUR-NAME.github.io gives a shorter web address."
   echo "  - Visibility: PUBLIC   (free automatic updates need a public repo; your keys are never in it)"
   printf "Paste its address (looks like https://github.com/YOUR-NAME/YOUR-NAME.github.io.git): "
   read -r URL
@@ -22,7 +22,7 @@ echo "Make one at https://github.com/settings/tokens (classic, tick 'repo')."
 echo
 if git push -u origin main; then
   echo; echo "Done. Now in the repo: Settings > Pages > Source = GitHub Actions, then Actions tab > Update news > Run workflow."
-  echo "Your free site will be https://YOUR-NAME.github.io  (see DEPLOY-FREE.md)."
+  echo "Your free site will be https://YOUR-NAME.github.io/REPO-NAME/  (or https://YOUR-NAME.github.io if the repo is named that). See DEPLOY-FREE.md."
 else
   echo
   echo "The push failed. Common fixes:"

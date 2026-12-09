@@ -237,7 +237,7 @@ async function boot() {
   if (state.me.unseen_notifications) { const b = $("#bell-n"); b.hidden = false; b.textContent = state.me.unseen_notifications; }
   addEventListener("hashchange", render);
   render();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register((window.WV_BASE || "") + "/sw.js").catch(() => {});
   setInterval(async () => { try { const m = await api("/api/meta"); state.meta.last_ingest = m.last_ingest; const f = $("#fresh"); if (f) f.textContent = "● Updated " + timeAgo(m.last_ingest); } catch {} }, 60000);
   // Keep the ticker and badges fresh.
   setInterval(async () => { if (!document.hidden && (location.hash === "" || location.hash === "#/")) { try { const h = await api("/api/home"); renderTicker(h.ticker); } catch {} } }, 120000);

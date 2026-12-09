@@ -7,6 +7,7 @@ Usage: python tools/export_static.py [--no-ingest] [--out dist]
 import argparse
 import asyncio
 import json
+import re
 import os
 import re
 import shutil
@@ -118,7 +119,13 @@ def main():
     # switch the site into static mode
     idx = os.path.join(out, "index.html")
     html = open(idx).read()
-    html = html.replace('<script type="module"', '<script src="/js/static-mode.js"></script>\n<script type="module"', 1)
+    base = os.environ.get("WV_BASE", "").rstrip("/")   # e.g. "/WORLDVIEW" when served from a project site
+    html = html.replace('<script type="module"', f'<script>window.WV_BASE="{base}"</script>\n<script src="/js/static-mode.js"></script>\n<script type="module"', 1)
+    if base:
+        html = re.sub(r'(href|src|content)="/(?!/)', lambda m: f'{m.group(1)}="{base}/', html)
+        mp = os.path.join(out, "manifest.json")
+        m = open(mp).read().replace('"/', '"' + base + '/')
+        open(mp, "w").write(m)
     open(idx, "w").write(html)
     open(os.path.join(out, "404.html"), "w").write(html)   # Pages serves this for unknown paths, so deep links still open the app
     shutil.copy(os.path.join(out, "icon-192.png"), os.path.join(out, "favicon.ico"))

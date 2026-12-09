@@ -6,13 +6,13 @@ and republishes the site. (Terms can change; check github.com/pricing if in doub
 ## One-time setup (about 10 minutes)
 1. Make a free account at https://github.com (skip if you have one).
 2. Create a new repo at https://github.com/new
-   - **Name:** `YOUR-NAME.github.io` (exactly your GitHub username + `.github.io`)
+   - **Name:** any name, e.g. `WORLDVIEW` (your site will be `YOUR-NAME.github.io/WORLDVIEW/`). Naming it `YOUR-NAME.github.io` instead gives the shorter address `YOUR-NAME.github.io`.
    - **Visibility: Public** (GitHub's free automatic runs are for public repos; your keys are never in this code)
    - leave every checkbox empty
 3. Double-click **PUBLISH-TO-GITHUB.command** on your Desktop, paste the repo address, and sign in with a Personal Access Token
    (GitHub > Settings > Developer settings > Personal access tokens > classic, tick `repo` and `workflow`).
 4. In the repo: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
-5. **Actions** tab > **Update news** > **Run workflow**. After 3-4 minutes your site is live at `https://YOUR-NAME.github.io`.
+5. **Actions** tab > **Update news** > **Run workflow**. After 3-4 minutes your site is live at `https://YOUR-NAME.github.io/REPO-NAME/` (or `https://YOUR-NAME.github.io` for a repo named that way).
 
 From then on it refreshes itself about every 5 minutes (GitHub may start runs a few minutes late).
 

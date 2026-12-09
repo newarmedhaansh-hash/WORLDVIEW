@@ -1,3 +1,4 @@
+const B = (window.WV_BASE || "");
 // WORLDVIEW static edition: there is no server. This script answers every /api/* request from JSON files built by
 // tools/export_static.py (news data) and from this browser's own storage (saved items, follows, chats, Junior profiles).
 // It replaces window.fetch for /api/ only, so the rest of the app runs unchanged.
@@ -25,7 +26,7 @@
   // ------------------------------------------------------------ data files
   const cache = {};
   async function file(name) {
-    if (!cache[name]) cache[name] = realFetch(`/data/${name}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!cache[name]) cache[name] = realFetch(`${B}/data/${name}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     return cache[name];
   }
   let cardsP;
@@ -219,9 +220,9 @@
   // ------------------------------------------------------------ live top-up (optional): the visitor's own browser checks fast feeds
   // through the free forwarder every minute and refreshes the breaking ticker. Off until config.json has a "proxy" address.
   (async () => {
-    let cfg; try { cfg = await (await realFetch("/config.json")).json(); } catch { return; }
+    let cfg; try { cfg = await (await realFetch(B + "/config.json")).json(); } catch { return; }
     if (!cfg?.proxy) return;
-    const feeds = await (await realFetch("/fast.json")).json().catch(() => []);
+    const feeds = await (await realFetch(B + "/fast.json")).json().catch(() => []);
     let rot = 0;
     async function tick() {
       if (document.hidden || !window.WV_renderTicker) return;
@@ -238,7 +239,7 @@
         } catch {}
       }));
       if (!got.length) return;
-      const base = (await realFetch("/data/home.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}))).ticker || [];
+      const base = (await realFetch(B + "/data/home.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}))).ticker || [];
       const merged = [...got, ...base].sort((a, b) => b.published_at - a.published_at);
       const seen = new Set(); window.WV_renderTicker(merged.filter((x) => { const k = (x.title || "").slice(0, 40).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 14));
     }

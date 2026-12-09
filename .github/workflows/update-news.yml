@@ -33,7 +33,10 @@ jobs:
       - name: Fetch news and build the static site
         env:
           WORLDVIEW_KEEP_DAYS: "7"
-        run: python tools/export_static.py
+        run: |
+          NAME="${GITHUB_REPOSITORY#*/}"
+          case "$NAME" in *.github.io) export WV_BASE="" ;; *) export WV_BASE="/$NAME" ;; esac
+          python tools/export_static.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
